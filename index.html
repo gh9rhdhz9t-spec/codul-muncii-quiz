@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="ro" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Codul Muncii — Joc 8-bit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+  :root, [data-theme="dark"]{
+    --bg1:#1a1140; --bg2:#0b0820; --card:#241a4d; --card2:#2e2360; --ink:#f4f1ff;
+    --muted:#a99fe0; --accent:#ffd166; --accent2:#5b8cff; --good:#4ade80; --bad:#ff5d6c;
+    --line:#473a86; --expl:#170f38; --shadow:#0b0820;
+  }
+  [data-theme="light"]{
+    --bg1:#bfe3ff; --bg2:#eaf2ff; --card:#ffffff; --card2:#eef3ff; --ink:#241a4d;
+    --muted:#6a5fa0; --accent:#ff8c1a; --accent2:#3a6dff; --good:#1f9d57; --bad:#e23b4c;
+    --line:#b9c6ef; --expl:#e7edff; --shadow:#9fb2e0;
+  }
+  *{box-sizing:border-box}
+  html{image-rendering:pixelated}
+  body{margin:0;font-family:'VT323',monospace;font-size:21px;
+    background:
+      repeating-linear-gradient(0deg,transparent 0 3px,rgba(0,0,0,.04) 3px 4px),
+      radial-gradient(900px 500px at 20% -10%,var(--bg1) 0%,var(--bg2) 65%);
+    color:var(--ink);min-height:100vh;padding:22px;transition:background .3s,color .3s;
+    line-height:1.25}
+  .px{font-family:'Press Start 2P',monospace}
+  .wrap{max-width:780px;margin:0 auto}
+  .head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+  h1{font-size:1rem;margin:.4em 0;line-height:1.5}
+  .sub{color:var(--muted);margin:0 0 20px;font-size:1.05rem}
+  /* blocky pixel borders via stacked box-shadow */
+  .pxbox{border:3px solid var(--ink);box-shadow:6px 6px 0 0 var(--shadow);background:var(--card)}
+  .card{padding:20px}
+  .themebtn{flex:0 0 auto;cursor:pointer;border:3px solid var(--ink);background:var(--card2);
+    color:var(--ink);padding:8px 12px;font-family:'Press Start 2P';font-size:.5rem;
+    box-shadow:4px 4px 0 0 var(--shadow);transition:transform .05s}
+  .themebtn:active{transform:translate(3px,3px);box-shadow:1px 1px 0 0 var(--shadow)}
+  .levels{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:10px}
+  .level{cursor:pointer;text-align:center;background:var(--card2);border:3px solid var(--ink);
+    box-shadow:5px 5px 0 0 var(--shadow);padding:14px 10px;color:var(--ink);
+    transition:transform .05s;display:flex;flex-direction:column;align-items:center;gap:6px}
+  .level:active{transform:translate(4px,4px);box-shadow:1px 1px 0 0 var(--shadow)}
+  .level b{font-family:'VT323',monospace;font-size:1.35rem;letter-spacing:2px;line-height:1.2;color:var(--accent)}
+  .level span{color:var(--muted);font-size:.98rem;min-height:2.4em}
+  .pill{font-family:'VT323',monospace;font-size:.95rem;padding:2px 8px;background:var(--expl);
+    color:var(--muted);border:2px solid var(--line)}
+  .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:10px;flex-wrap:wrap}
+  .badge{font-size:1rem;color:var(--muted)}
+  .badge b{color:var(--accent)}
+  .progress{height:14px;background:var(--expl);border:3px solid var(--ink);
+    box-shadow:3px 3px 0 0 var(--shadow);overflow:hidden;margin:4px 0 18px}
+  .bar{height:100%;width:0;background:var(--accent);transition:width .3s steps(8)}
+  .qhead{display:flex;gap:14px;align-items:flex-start}
+  .qhead .q{font-size:1.25rem;line-height:1.3;margin:0 0 4px;flex:1}
+  .palwrap{flex:0 0 auto;text-align:center;width:84px}
+  .palwrap .nm{font-family:'Press Start 2P';font-size:.42rem;color:var(--muted);margin-top:4px;display:block}
+  .pal svg{width:72px;height:60px;display:block;margin:0 auto;image-rendering:pixelated}
+  .pal.idle{animation:bob 1.2s steps(2) infinite}
+  .pal.happy{animation:hop .4s steps(2) 3}
+  .pal.sad{animation:shake .35s steps(2) 3}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+  @keyframes hop{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+  .hint{color:var(--muted);font-size:1rem;margin:6px 0 14px}
+  .opt{display:flex;gap:12px;align-items:center;background:var(--card2);
+    border:3px solid var(--ink);box-shadow:4px 4px 0 0 var(--shadow);padding:11px 13px;
+    margin:11px 0;cursor:pointer;transition:transform .05s;font-size:1.12rem}
+  .opt:active{transform:translate(2px,2px);box-shadow:2px 2px 0 0 var(--shadow)}
+  .opt.sel{background:var(--accent);color:#241a4d}
+  .opt.correct{background:var(--good);color:#0b0820;border-color:#0b0820}
+  .opt.wrong{background:var(--bad);color:#0b0820;border-color:#0b0820}
+  .opt .mk{flex:0 0 22px;height:22px;border:3px solid currentColor;
+    display:flex;align-items:center;justify-content:center;font-size:.9rem}
+  .opt.radio .mk{border-radius:50%}
+  .opt span{flex:1}
+  .row{display:flex;gap:12px;margin-top:18px;flex-wrap:wrap}
+  button.act{font-family:'Press Start 2P';font-size:.6rem;cursor:pointer;border:3px solid var(--ink);
+    padding:12px 16px;background:var(--accent);color:#241a4d;box-shadow:5px 5px 0 0 var(--shadow);
+    transition:transform .05s;line-height:1.4}
+  button.act:active{transform:translate(4px,4px);box-shadow:1px 1px 0 0 var(--shadow)}
+  button.ghost{background:var(--card2);color:var(--ink)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .expl{margin-top:16px;padding:14px;background:var(--expl);border:3px solid var(--ink);
+    box-shadow:4px 4px 0 0 var(--shadow);font-size:1.08rem;line-height:1.4}
+  .expl b{color:var(--accent)}
+  .verdict{font-family:'VT323',monospace;font-weight:700;font-size:1.35rem;letter-spacing:1px;margin-bottom:6px}
+  .verdict.ok{color:var(--good)} .verdict.no{color:var(--bad)}
+  .res{text-align:center}
+  .res .big{font-family:'Press Start 2P';font-size:2rem;margin:14px 0;color:var(--accent)}
+  .res .lbl{color:var(--muted);font-size:1.05rem}
+  .res .msg{font-size:1.2rem;margin:14px 0}
+  .footer{color:var(--muted);font-size:.95rem;text-align:center;margin-top:18px;line-height:1.4}
+  @media(max-width:560px){.levels{grid-template-columns:1fr}.palwrap{width:64px}.pal svg{width:56px;height:46px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div>
+      <h1 class="px">⚖️ CODUL MUNCII</h1>
+      <p class="sub">Joc 8-bit pentru învățat dreptul muncii (Legea nr. 53/2003).</p>
+    </div>
+    <button class="themebtn" id="theme">🌙 DARK</button>
+  </div>
+  <div id="app" class="card pxbox"></div>
+  <p class="footer">75 de întrebări din 70+ articole ale Codului Muncii republicat. Conținut educativ — nu e consultanță juridică.</p>
+</div>
+
+<script>
+/* ===== Pixel pals ===== */
+const PALS={
+ "Ușor":  {name:"PISI",  B:"#5fd37a", P:"#bff5cf", ear:"point"},
+ "Mediu": {name:"VULPI", B:"#ff9f43", P:"#ffd8a8", ear:"point"},
+ "Avansat":{name:"BUFI", B:"#b07bff", P:"#e6d4ff", ear:"tuft"},
+};
+function palRows(ear,mood){
+  const top = ear==='tuft'
+    ? ["............","..o......o..",".oBo....oBo.",".oBBooooBBo."]
+    : ["...o....o...","..oBo..oBo..","..oBPooPBo..",".oBBBBBBBBo."];
+  const mid = ["oBBBBBBBBBBo","oBWKBBBBKWBo","oBBBBnnBBBBo"];
+  const m   = {idle:"oBBBBmmBBBBo",happy:"oBmmmmmmmmBo",sad:"oBBmBBBBmBBo"}[mood];
+  const bot = [".oBBBBBBBBo.","..oooooooo.."];
+  return [...top,...mid,m,...bot];
+}
+function buildPal(key,mood){
+  const p=PALS[key];
+  const C={o:"#160f30",B:p.B,P:p.P,W:"#ffffff",K:"#160f30",n:"#ff7aa2",m:"#7a2b4d"};
+  const rows=palRows(p.ear,mood),px=5,W=12*px,H=rows.length*px;
+  let r=`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">`;
+  rows.forEach((row,y)=>{[...row].forEach((ch,x)=>{
+    if(C[ch]) r+=`<rect x="${x*px}" y="${y*px}" width="${px}" height="${px}" fill="${C[ch]}"/>`;
+  });});
+  return r+'</svg>';
+}
+
+/* ===== Banca de întrebări (25 / nivel) ===== */
+const BANK={
+"Ușor":[
+ {q:"Durata normală a timpului de muncă (normă întreagă) este de:",o:["6 ore/zi, 30 ore/săpt.","8 ore/zi, 40 ore/săpt.","10 ore/zi, 50 ore/săpt.","7 ore/zi, 35 ore/săpt."],correct:[1],e:"Art. 112: 8 ore/zi și 40 ore/săptămână."},
+ {q:"La ce vârstă se dobândește, de regulă, capacitate de muncă?",o:["14 ani","15 ani","16 ani","18 ani"],correct:[2],e:"Art. 13 alin. (1): la 16 ani (de la 15 doar cu acordul părinților)."},
+ {q:"Ca regulă, contractul individual de muncă se încheie pe durată:",o:["determinată","nedeterminată","de proiect","de probă"],correct:[1],e:"Art. 12 alin. (1): pe durată nedeterminată."},
+ {q:"Durata minimă a concediului de odihnă anual este de:",o:["15 zile lucrătoare","18 zile lucrătoare","20 zile lucrătoare","25 zile lucrătoare"],correct:[2],e:"Art. 145 alin. (1): minimum 20 de zile lucrătoare."},
+ {q:"În ce formă se încheie contractul individual de muncă?",o:["Obligatoriu scris","Verbal e suficient","Doar prin SMS","Fără formalități"],correct:[0],e:"Art. 16 alin. (1): în formă scrisă, în limba română."},
+ {q:"Cât de des se plătește salariul, ca regulă?",o:["La 3 luni","Cel puțin o dată pe lună","Doar anual","Numai în natură"],correct:[1],e:"Art. 166 alin. (1): în bani, cel puțin o dată pe lună."},
+ {q:"Munca prestată în baza unui CIM constituie:",o:["Vechime în muncă","Avantaj fiscal","Stagiu de practică","Voluntariat"],correct:[0],e:"Art. 16 alin. (5): constituie vechime în muncă."},
+ {q:"Tinerii sub 18 ani:",o:["Pot presta oricâtă muncă suplimentară","NU pot presta muncă suplimentară","Doar muncă de noapte","Lucrează 12 ore/zi"],correct:[1],e:"Art. 124: nu pot presta muncă suplimentară."},
+ {q:"Munca de noapte se prestează în intervalul:",o:["20:00–6:00","22:00–6:00","00:00–8:00","23:00–7:00"],correct:[1],e:"Art. 125 alin. (1): între 22:00 și 6:00."},
+ {q:"Salariații pot renunța la drepturile recunoscute prin lege?",o:["Da, în scris","Da, prin act adițional","Nu — renunțarea e nulă","Doar cu acordul sindicatului"],correct:[2],e:"Art. 38: orice renunțare e lovită de nulitate."},
+ {q:"Repausul săptămânal este, de regulă, de:",o:["24 ore","36 ore","48 ore consecutive (sâmbătă–duminică)","12 ore"],correct:[2],e:"Art. 137 alin. (1): 48 de ore consecutive, de regulă sâmbăta și duminica."},
+ {q:"Demisia este:",o:["Act unilateral al salariatului","Decizie a angajatorului","Acord între părți","Sancțiune disciplinară"],correct:[0],e:"Art. 81 alin. (1): act unilateral de voință al salariatului."},
+ {q:"Salariatul trebuie să-și motiveze demisia?",o:["Da, obligatoriu","Are dreptul să NU o motiveze","Doar dacă cere angajatorul","Doar notarial"],correct:[1],e:"Art. 81 alin. (3): are dreptul de a nu motiva demisia."},
+ {q:"Solicitarea testelor de graviditate la angajare este:",o:["Permisă","Interzisă","Permisă sub 30 de ani","Obligatorie în industrie"],correct:[1],e:"Art. 27 alin. (4): interzisă."},
+ {q:"O persoană poate fi angajată numai în baza:",o:["Unui interviu","Unui certificat medical de aptitudine","Unei recomandări","Unui test scris"],correct:[1],e:"Art. 27 alin. (1): în baza unui certificat medical de aptitudine."},
+ {q:"Dreptul la concediu de odihnă anual plătit:",o:["Poate fi cedat","E garantat tuturor salariaților","Doar după 1 an vechime","Poate fi limitat prin contract"],correct:[1],e:"Art. 144: garantat tuturor; nu poate fi cesionat sau limitat."},
+ {q:"Repausul minim între două zile de muncă este, de regulă:",o:["8 ore","10 ore","12 ore consecutive","6 ore"],correct:[2],e:"Art. 135 alin. (1): minimum 12 ore consecutive."},
+ {q:"Salariul se plătește direct:",o:["Titularului sau persoanei împuternicite","Doar titularului, niciodată altcuiva","Oricărei rude","Sindicatului"],correct:[0],e:"Art. 167 alin. (1): direct titularului sau persoanei împuternicite."},
+ {q:"Încadrarea în muncă a persoanelor sub 15 ani este:",o:["Permisă cu acordul părinților","Interzisă","Permisă pentru munci ușoare","Permisă în agricultură"],correct:[1],e:"Art. 13 alin. (3): interzisă."},
+ {q:"Munca în locuri grele/periculoase se poate face după vârsta de:",o:["16 ani","18 ani","21 ani","15 ani"],correct:[1],e:"Art. 13 alin. (5): după 18 ani."},
+ {q:"Relațiile de muncă se bazează pe principiul:",o:["Subordonării absolute","Consensualității și bunei-credințe","Profitului maxim","Vechimii"],correct:[1],e:"Art. 8 alin. (1): consensualitate și bună-credință."},
+ {q:"Salariul minim brut pe țară garantat în plată se stabilește prin:",o:["Ordin al angajatorului","Hotărâre a Guvernului, anual","Decizie a sindicatului","Lege la 5 ani"],correct:[1],e:"Art. 164 alin. (1): prin hotărâre a Guvernului, anual."},
+ {q:"Compensarea în bani a concediului de odihnă neefectuat este permisă:",o:["Oricând la cerere","Numai la încetarea CIM","Doar în decembrie","Niciodată"],correct:[1],e:"Art. 146 alin. (3): numai la încetarea contractului individual de muncă."},
+ {q:"Cetățenii români se pot încadra în muncă în statele UE?",o:["Da, liber","Nu","Doar cu aviz ITM","Doar peste 30 de ani"],correct:[0],e:"Art. 9: sunt liberi să se încadreze în UE și în orice alt stat."},
+ {q:"Salariații și angajatorii se pot asocia liber pentru:",o:["A fixa prețuri","Apărarea drepturilor și intereselor lor","A evita impozite","A concedia colegi"],correct:[1],e:"Art. 7: pentru apărarea drepturilor și promovarea intereselor profesionale, economice și sociale."},
+],
+"Mediu":[
+ {q:"Durata maximă a perioadei de probă pentru funcțiile de execuție:",o:["30 zile","45 zile","90 zile calendaristice","120 zile"],correct:[2],e:"Art. 31 alin. (1): cel mult 90 de zile calendaristice."},
+ {q:"Durata maximă legală a timpului de muncă/săpt., inclusiv ore suplimentare:",o:["40 ore","45 ore","48 ore","60 ore"],correct:[2],e:"Art. 114 alin. (1): max 48 ore/săptămână, inclusiv orele suplimentare."},
+ {q:"Sporul pentru munca suplimentară (fără compensare cu ore libere) nu poate fi mai mic de:",o:["25%","50%","75% din salariul de bază","100%"],correct:[2],e:"Art. 123 alin. (2): minimum 75% din salariul de bază."},
+ {q:"Preavizul la concedierea pentru motive ce nu țin de salariat nu poate fi mai mic de:",o:["10 zile lucrătoare","15 zile lucrătoare","20 zile lucrătoare","30 zile lucrătoare"],correct:[2],e:"Art. 75 alin. (1): minimum 20 de zile lucrătoare."},
+ {q:"Termenul de aplicare a sancțiunii disciplinare:",o:["15 zile","30 zile de la luarea la cunoștință, dar max 6 luni de la faptă","60 zile","Fără termen"],correct:[1],e:"Art. 252 alin. (1): 30 de zile de la luarea la cunoștință, dar nu mai târziu de 6 luni de la faptă."},
+ {q:"Indemnizația de neconcurență lunară nu poate fi mai mică de:",o:["25%","50% din media veniturilor brute pe 6 luni","75% din salariul de bază","100% din salariul minim"],correct:[1],e:"Art. 21 alin. (3): minimum 50% din media veniturilor brute pe ultimele 6 luni."},
+ {q:"Clauza de neconcurență produce efecte, după încetarea contractului, pe maximum:",o:["6 luni","1 an","2 ani","5 ani"],correct:[2],e:"Art. 22 alin. (1): maximum 2 ani."},
+ {q:"Reducerea salariului de bază ca sancțiune disciplinară se aplică:",o:["Pe 1–3 luni cu 5–10%","Pe 6 luni cu 25%","Definitiv","Pe 1 lună cu 50%"],correct:[0],e:"Art. 248 alin. (1) lit. c): pe 1–3 luni cu 5–10%."},
+ {q:"O zi de muncă de 12 ore trebuie urmată de un repaus de:",o:["8 ore","12 ore","16 ore","24 ore"],correct:[3],e:"Art. 115 alin. (2): repaus de 24 de ore."},
+ {q:"CIM pe durată determinată nu poate depăși:",o:["12 luni","24 luni","36 luni","60 luni"],correct:[2],e:"Art. 84 alin. (1): maximum 36 de luni."},
+ {q:"Preavizul la demisie nu poate fi mai mare de … pentru funcțiile de execuție:",o:["10 zile lucrătoare","20 zile lucrătoare","30 zile lucrătoare","45 zile lucrătoare"],correct:[1],e:"Art. 81 alin. (4): max 20 zile (execuție) / 45 zile (conducere)."},
+ {q:"Munca suplimentară se compensează prin ore libere plătite în următoarele:",o:["30 zile","60 zile","90 zile calendaristice","12 luni"],correct:[2],e:"Art. 122 alin. (1): în următoarele 90 de zile calendaristice."},
+ {q:"Sporul minim pentru munca de noapte (varianta cu spor) este de:",o:["10%","15%","25% din salariul de bază","50%"],correct:[2],e:"Art. 126 lit. b): spor de 25% (alternativ: program redus cu 1 oră)."},
+ {q:"Delegarea, fără acordul salariatului, poate fi dispusă cel mult:",o:["30 zile/12 luni","60 zile calendaristice/12 luni","90 zile/12 luni","6 luni"],correct:[1],e:"Art. 44 alin. (1): max 60 zile/12 luni; prelungirea necesită acordul salariatului."},
+ {q:"Misiunea de muncă temporară nu poate fi mai mare de:",o:["12 luni","24 luni","36 luni","48 luni"],correct:[1],e:"Art. 90 alin. (1): max 24 de luni (prelungiri până la 36)."},
+ {q:"Dreptul la acțiune privind drepturile salariale se prescrie în:",o:["1 an","3 ani de la data datorării","5 ani","6 luni"],correct:[1],e:"Art. 171 alin. (1): 3 ani de la data la care erau datorate."},
+ {q:"Cererea privind concedierea/încetarea CIM se formulează în termen de:",o:["30 zile","45 zile calendaristice de la luarea la cunoștință","6 luni","3 ani"],correct:[1],e:"Art. 268 alin. (1) lit. a): 45 de zile (sancțiunea disciplinară: 30 de zile, lit. b)."},
+ {q:"Conflictele individuale de muncă se soluționează în primă instanță de:",o:["Judecătorie","Tribunal","Curtea de Apel","Inspecția Muncii"],correct:[1],e:"Art. 269 alin. (1): de tribunal."},
+ {q:"Dreptul la pauză de masă apare dacă ziua de muncă depășește:",o:["4 ore","6 ore","8 ore","10 ore"],correct:[1],e:"Art. 134 alin. (1): la o durată zilnică mai mare de 6 ore."},
+ {q:"Concedierea cu nerespectarea procedurii legale este:",o:["Valabilă, dar contestabilă","Lovită de nulitate absolută","Anulabilă doar de angajator","Validată după 30 zile"],correct:[1],e:"Art. 78: lovită de nulitate absolută."},
+ {q:"La concedierea colectivă, ITM și AJOFM se notifică cu cel puțin:",o:["10 zile","15 zile","30 zile calendaristice","45 zile"],correct:[2],e:"Art. 72 alin. (1): cu cel puțin 30 de zile calendaristice."},
+ {q:"Indemnizația de concediu se calculează ca media zilnică a drepturilor din ultimele:",o:["1 lună","3 luni","6 luni","12 luni"],correct:[1],e:"Art. 150 alin. (2): ultimele 3 luni."},
+ {q:"Perioada de probă pentru funcțiile de conducere este de cel mult:",o:["30 zile","90 zile","120 zile calendaristice","6 luni"],correct:[2],e:"Art. 31 alin. (1): cel mult 120 de zile calendaristice."},
+ {q:"Verificarea aptitudinilor persoanelor cu handicap se face prin probă de maximum:",o:["30 zile calendaristice","60 zile","90 zile","15 zile"],correct:[0],e:"Art. 31 alin. (2): exclusiv prin probă de maximum 30 de zile calendaristice."},
+ {q:"Media orelor de muncă (art. 114) se calculează, de regulă, pe o perioadă de referință de:",o:["1 lună","2 luni","4 luni calendaristice","12 luni"],correct:[2],e:"Art. 114 alin. (2): perioadă de referință de 4 luni calendaristice."},
+],
+"Avansat":[
+ {q:"Clauzele specifice expres prevăzute la art. 20 sunt:",o:["Clauza de neconcurență","Clauza de mobilitate","Clauza de confidențialitate","Clauza de exclusivitate salarială"],correct:[0,1,2],e:"Art. 20 alin. (2): formare profesională, neconcurență, mobilitate, confidențialitate."},
+ {q:"Contractul individual de muncă încetează DE DREPT în caz de:",o:["Decesul salariatului","Pensionare (vârstă standard + stagiu minim)","Demisia salariatului","Declararea morții salariatului"],correct:[0,1,3],e:"Art. 56: deces, pensionare, declararea morții. Demisia = voință unilaterală (art. 81)."},
+ {q:"Decizia de sancționare disciplinară trebuie să conțină obligatoriu:",o:["Descrierea faptei","Prevederile încălcate","Termenul și instanța de contestare","Salariile colegilor"],correct:[0,1,2],e:"Art. 252 alin. (2): faptă, prevederi încălcate, temei de drept, termen și instanță."},
+ {q:"Constituie «muncă nedeclarată»:",o:["Primirea la muncă fără contract scris în ziua anterioară","Primirea la muncă a unui salariat cu contractul suspendat","Plata salariului prin virament","Lipsa transmiterii CIM în Revisal"],correct:[0,1,3],e:"Art. 15^1. Viramentul bancar e legal (art. 166)."},
+ {q:"Sancțiuni disciplinare pe care le poate aplica angajatorul:",o:["Avertismentul scris","Retrogradarea pentru cel mult 60 zile","Amenda penală","Desfacerea disciplinară a contractului"],correct:[0,1,3],e:"Art. 248. Amenzile disciplinare sunt interzise (art. 254)."},
+ {q:"Persoana selectată în vederea angajării este informată despre:",o:["Identitatea părților","Locul de muncă","Durata concediului de odihnă","Contul bancar al administratorului"],correct:[0,1,2],e:"Art. 17 alin. (3)."},
+ {q:"Despre clauza de neconcurență — corecte sunt:",o:["Efecte pe maximum 2 ani","Indemnizație ≥ 50% din media pe 6 luni","Poate interzice absolut profesia","Indemnizația nu e de natură salarială"],correct:[0,1,3],e:"Art. 21–23. Art. 23 interzice interdicția absolută a profesiei."},
+ {q:"Sărbători legale în care nu se lucrează (art. 139):",o:["1 și 2 ianuarie","1 mai","15 august","8 martie"],correct:[0,1,2],e:"Art. 139. 8 martie NU e zi liberă legală."},
+ {q:"Țin de dreptul angajatorului (art. 40):",o:["Organizarea și funcționarea unității","Dispoziții obligatorii (sub rezerva legalității)","Controlul îndeplinirii sarcinilor","Rețineri din salariu fără temei legal"],correct:[0,1,2],e:"Art. 40. Reținerile fără temei legal sunt interzise (art. 169)."},
+ {q:"Despre munca suplimentară — corecte sunt:",o:["Ca regulă, necesită acordul salariatului","Se compensează prin ore libere plătite","Tinerii sub 18 ani nu o pot presta","E obligatorie oricând o cere angajatorul"],correct:[0,1,2],e:"Art. 120–124."},
+ {q:"Contractul se suspendă DE DREPT în caz de:",o:["Concediu de maternitate","Incapacitate temporară de muncă","Carantină","Creșterea copilului"],correct:[0,1,2],e:"Art. 50. Creșterea copilului = suspendare din inițiativa salariatului (art. 51)."},
+ {q:"Concedierea NU poate fi dispusă (art. 60):",o:["Pe durata incapacității temporare","Pe durata carantinei","Pe durata gravidității cunoscute","Pe durata perioadei de probă"],correct:[0,1,2],e:"Art. 60. Perioada de probă nu e o interdicție de concediere."},
+ {q:"Despre CIM pe durată determinată — corecte sunt:",o:["Durata maximă 36 luni","Pentru înlocuirea unui salariat cu contractul suspendat","Pentru activități sezoniere","Oricând, fără motiv"],correct:[0,1,2],e:"Art. 83–84: cazuri limitative, max 36 luni."},
+ {q:"Perioada de probă la CIM pe durată determinată (art. 85):",o:["5 zile pentru contracte sub 3 luni","15 zile pentru 3–6 luni","30 zile pentru peste 6 luni","90 zile, indiferent de durată"],correct:[0,1,2],e:"Art. 85: 5 / 15 / 30 zile (45 pentru conducere)."},
+ {q:"Obiective ale formării profesionale (art. 192):",o:["Adaptarea la cerințele postului","Obținerea unei calificări","Reconversia profesională","Reducerea salariului de bază"],correct:[0,1,2],e:"Art. 192."},
+ {q:"Despre cercetarea disciplinară prealabilă — corecte sunt:",o:["Obligatorie înainte de orice sancțiune (excepție: avertismentul)","Lipsa ei atrage nulitatea absolută","Salariatul poate fi asistat","Nu e niciodată necesară"],correct:[0,1,2],e:"Art. 251."},
+ {q:"Despre munca de noapte — corecte sunt:",o:["Se prestează între 22:00 și 6:00","Posibil program redus cu 1 oră","Alternativ, spor de 25%","Sporul minim este de 50%"],correct:[0,1,2],e:"Art. 125–126."},
+ {q:"Drepturi ale salariatului (art. 39):",o:["Salarizare pentru munca depusă","Repaus zilnic și săptămânal","Concediu de odihnă anual","Refuzul oricărui control al angajatorului"],correct:[0,1,2],e:"Art. 39. Controlul e un drept al angajatorului (art. 40)."},
+ {q:"Răspunderea patrimonială a salariatului (art. 254):",o:["Răspunde pentru pagube din vină, în legătură cu munca","Nu răspunde pentru forță majoră","Nu răspunde pentru riscul normal al serviciului","Răspunde integral pentru orice, fără excepție"],correct:[0,1,2],e:"Art. 254: exonerare pentru forță majoră și risc normal."},
+ {q:"Criterii de individualizare a sancțiunii disciplinare (art. 250):",o:["Împrejurările faptei","Gradul de vinovăție","Consecințele abaterii","Vechimea managerului"],correct:[0,1,2],e:"Art. 250."},
+ {q:"Concedii care suspendă CIM din INIȚIATIVA salariatului (art. 51):",o:["Creșterea copilului","Îngrijirea copilului bolnav","Concediul paternal","Carantina"],correct:[0,1,2],e:"Art. 51. Carantina suspendă de drept (art. 50)."},
+ {q:"Contractul cu timp parțial cuprinde, în plus (art. 105):",o:["Durata muncii și repartizarea programului","Condițiile de modificare a programului","Interdicția orelor suplimentare (cu excepții)","Obligația de a lucra în weekend"],correct:[0,1,2],e:"Art. 105 alin. (1)."},
+ {q:"Contractul individual de muncă poate înceta (art. 55):",o:["De drept","Prin acordul părților","Prin voința unilaterală a unei părți","Prin decizia exclusivă a sindicatului"],correct:[0,1,2],e:"Art. 55."},
+ {q:"Despre munca prin agent de muncă temporară — corecte sunt:",o:["Salariatul e pus la dispoziția unui utilizator","Misiunea nu depășește, de regulă, 24 luni","Prelungirile nu depășesc 36 luni în total","Utilizatorul devine automat angajator permanent"],correct:[0,1,2],e:"Art. 88–90."},
+ {q:"Contractul de muncă la domiciliu (art. 109):",o:["Se încheie numai în formă scrisă","Precizează expres munca la domiciliu","Stabilește programul de control al activității","Interzice orice alt loc de muncă"],correct:[0,1,2],e:"Art. 109."},
+]
+};
+
+const LEVELS={
+ "Ușor":{desc:"Noțiuni de bază. Un singur răspuns.",multi:false},
+ "Mediu":{desc:"Termene și cifre-cheie. Un singur răspuns.",multi:false},
+ "Avansat":{desc:"Complex. Pot fi mai multe răspunsuri.",multi:true},
+};
+const QUIZ_LEN=10;
+const app=document.getElementById('app');
+let state=null;
+
+/* tema */
+const themeBtn=document.getElementById('theme');
+function applyTheme(t){
+  document.documentElement.setAttribute('data-theme',t);
+  themeBtn.textContent=t==='dark'?'☀️ LIGHT':'🌙 DARK';
+  try{localStorage.setItem('cm_theme',t);}catch(e){}
+}
+themeBtn.onclick=()=>applyTheme(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark');
+applyTheme((()=>{try{return localStorage.getItem('cm_theme')||'dark';}catch(e){return 'dark';}})());
+
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+function home(){
+  state=null;
+  app.innerHTML=`
+    <h2 class="px" style="margin-top:0;font-size:.8rem;line-height:1.6">ALEGE NIVELUL</h2>
+    <div class="levels">
+      ${Object.keys(LEVELS).map(name=>`
+        <button class="level" data-lvl="${name}">
+          <div class="pal idle">${buildPal(name,'idle')}</div>
+          <b>${name.toUpperCase()}</b>
+          <span>${LEVELS[name].desc}</span>
+          <div class="pill">${BANK[name].length} întrebări${LEVELS[name].multi?" · multi-răspuns":""}</div>
+        </button>`).join("")}
+    </div>
+    <p class="hint" style="margin-top:18px">Fiecare rundă trage ${QUIZ_LEN} întrebări la întâmplare. Apasă „ALTE ÎNTREBĂRI" pentru un set nou. Pixel-palii Pisi, Vulpi și Bufi te însoțesc!</p>`;
+  document.querySelectorAll('.level').forEach(b=>b.onclick=()=>start(b.dataset.lvl));
+}
+
+function start(level){
+  const pool=shuffle(BANK[level]).slice(0,Math.min(QUIZ_LEN,BANK[level].length));
+  const qs=pool.map(item=>{
+    const order=shuffle(item.o.map((_,i)=>i));
+    return {q:item.q,e:item.e,o:order.map(i=>item.o[i]),
+      correct:order.map((orig,ni)=>item.correct.includes(orig)?ni:-1).filter(x=>x>=0)};
+  });
+  state={level,multi:LEVELS[level].multi,qs,i:0,score:0,sel:[],answered:false};
+  render();
+}
+
+function render(){
+  const s=state,item=s.qs[s.i];
+  s.answered=false;s.sel=[]; // reset starea pentru întrebarea curentă
+  const pct=Math.round(s.i/s.qs.length*100);
+  app.innerHTML=`
+    <div class="topbar">
+      <button class="act ghost" id="quit">← MENIU</button>
+      <div class="badge">${s.level.toUpperCase()} · Î ${s.i+1}/${s.qs.length} · SCOR <b>${s.score}</b></div>
+    </div>
+    <div class="progress"><div class="bar" style="width:${pct}%"></div></div>
+    <div class="qhead">
+      <p class="q">${item.q}</p>
+      <div class="palwrap">
+        <div class="pal idle" id="pal">${buildPal(s.level,'idle')}</div>
+        <span class="nm">${PALS[s.level].name}</span>
+      </div>
+    </div>
+    <p class="hint">${s.multi?"Poți alege mai multe răspunsuri.":"Alege un singur răspuns."}</p>
+    <div id="opts">
+      ${item.o.map((t,i)=>`<label class="opt ${s.multi?'check':'radio'}" data-i="${i}"><span class="mk"></span><span>${t}</span></label>`).join("")}
+    </div>
+    <div class="row">
+      <button class="act" id="submit" disabled>VERIFICĂ</button>
+      <button class="act ghost" id="next" style="display:none">${s.i+1<s.qs.length?'URMĂTOAREA →':'REZULTAT'}</button>
+      <button class="act ghost" id="fresh">🔄 ALTE ÎNTREBĂRI</button>
+    </div>
+    <div id="expl"></div>`;
+  document.getElementById('quit').onclick=home;
+  document.getElementById('fresh').onclick=()=>start(s.level);
+  const optEls=[...document.querySelectorAll('.opt')];
+  optEls.forEach(el=>el.onclick=()=>{
+    if(s.answered)return;
+    if(s.multi){el.classList.toggle('sel');el.querySelector('.mk').textContent=el.classList.contains('sel')?'✓':'';}
+    else{optEls.forEach(o=>{o.classList.remove('sel');o.querySelector('.mk').textContent='';});el.classList.add('sel');el.querySelector('.mk').textContent='✓';}
+    s.sel=optEls.filter(o=>o.classList.contains('sel')).map(o=>+o.dataset.i);
+    document.getElementById('submit').disabled=s.sel.length===0;
+  });
+  document.getElementById('submit').onclick=()=>grade(optEls);
+  document.getElementById('next').onclick=()=>{s.i++;if(s.i<s.qs.length)render();else results();};
+}
+
+function setPal(mood){
+  const el=document.getElementById('pal');
+  if(!el)return;
+  el.className='pal '+mood;
+  el.innerHTML=buildPal(state.level,mood);
+}
+
+function grade(optEls){
+  const s=state,item=s.qs[s.i];
+  s.answered=true;
+  const cs=new Set(item.correct),ss=new Set(s.sel);
+  const ok=cs.size===ss.size&&[...cs].every(x=>ss.has(x));
+  if(ok)s.score++;
+  setPal(ok?'happy':'sad');
+  optEls.forEach(el=>{
+    const i=+el.dataset.i;
+    if(cs.has(i)){el.classList.add('correct');el.querySelector('.mk').textContent='✓';}
+    else if(ss.has(i)){el.classList.add('wrong');el.querySelector('.mk').textContent='✕';}
+  });
+  document.getElementById('submit').style.display='none';
+  document.getElementById('next').style.display='inline-block';
+  document.getElementById('expl').innerHTML=`
+    <div class="expl">
+      <div class="verdict ${ok?'ok':'no'}">${ok?'✔ CORECT!':'✕ GREȘIT'}</div>
+      <div><b>Explicație:</b> ${item.e}</div>
+    </div>`;
+  document.querySelector('.bar').style.width=Math.round((s.i+1)/s.qs.length*100)+'%';
+}
+
+function results(){
+  const s=state,total=s.qs.length,pct=Math.round(s.score/total*100);
+  const win=pct>=70;
+  const msg=pct===100?"PERFECT! Stăpânești materia.":pct>=70?"FOARTE BINE!":pct>=40?"Bun început — mai exersează.":"Reia nivelul și citește explicațiile.";
+  app.innerHTML=`
+    <div class="res">
+      <div class="pal ${win?'happy':'idle'}" style="margin:6px auto">${buildPal(s.level,win?'happy':'idle')}</div>
+      <div class="lbl" style="font-size:1.2rem;letter-spacing:2px">${s.level.toUpperCase()} — FINAL</div>
+      <div class="big">${s.score}/${total}</div>
+      <div class="lbl">${pct}% corect</div>
+      <p class="msg">${msg}</p>
+      <div class="row" style="justify-content:center">
+        <button class="act" id="fresh">🔄 ALTE ÎNTREBĂRI</button>
+        <button class="act ghost" id="menu">ALT NIVEL</button>
+      </div>
+    </div>`;
+  document.getElementById('fresh').onclick=()=>start(s.level);
+  document.getElementById('menu').onclick=home;
+}
+
+home();
+</script>
+</body>
+</html>
